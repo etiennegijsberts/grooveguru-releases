@@ -43,7 +43,7 @@ jobs:
           $rel = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=50" | ConvertFrom-Json | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
           if (-not $rel) { throw "No release with tag $env:TAG" }
           Write-Host "Release $($rel.name) (draft: $($rel.draft)), $($rel.assets.Count) assets"
-          foreach ($name in @('TheFloor-Setup.exe')) {
+          foreach ($name in @('Grooveguru-Setup.exe')) {
             $a = $rel.assets | Where-Object { $_.name -eq $name } | Select-Object -First 1
             if (-not $a) { throw "The release has no $name" }
             gh api -H "Accept: application/octet-stream" "repos/$env:GITHUB_REPOSITORY/releases/assets/$($a.id)" > "work\$name"
@@ -59,7 +59,7 @@ jobs:
           $on = -not [string]::IsNullOrWhiteSpace($env:ACCOUNT)
           if (-not $on) { Write-Host "::warning::The Azure signing secrets are not set yet: the release is published unsigned" }
           "enabled=$(if ($on) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
-          $s = Get-AuthenticodeSignature work\TheFloor-Setup.exe
+          $s = Get-AuthenticodeSignature work\Grooveguru-Setup.exe
           Write-Host "Signature status: $($s.Status) $($s.SignerCertificate.Subject)"
           "signed=$(if ($s.Status -eq 'Valid') { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
 
@@ -83,7 +83,7 @@ jobs:
         if: steps.check.outputs.enabled == 'true'
         shell: pwsh
         run: |
-          $s = Get-AuthenticodeSignature work\TheFloor-Setup.exe
+          $s = Get-AuthenticodeSignature work\Grooveguru-Setup.exe
           Write-Host "Signature status: $($s.Status)"
           Write-Host "Signer: $($s.SignerCertificate.Subject)"
           Write-Host "Timestamp: $($s.TimeStamperCertificate.Subject)"
@@ -93,7 +93,7 @@ jobs:
         if: steps.check.outputs.enabled == 'true' && steps.check.outputs.signed != 'true'
         shell: pwsh
         run: |
-          gh release upload "$env:TAG" work\TheFloor-Setup.exe --clobber --repo "$env:GITHUB_REPOSITORY"
+          gh release upload "$env:TAG" work\Grooveguru-Setup.exe --clobber --repo "$env:GITHUB_REPOSITORY"
 
       - name: Publish the release when it is still a draft
         shell: pwsh

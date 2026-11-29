@@ -93,10 +93,18 @@ jobs:
         if: steps.check.outputs.enabled == 'true' && steps.check.outputs.signed != 'true'
         shell: pwsh
         run: |
-          gh release upload "$env:TAG" work\Grooveguru-Setup.exe --clobber --repo "$env:GITHUB_REPOSITORY"
+          # by release id: a draft has no git tag yet, so lookups by tag fail
+          $rel = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=50" | ConvertFrom-Json | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
+          if (-not $rel) { throw "No release with tag $env:TAG" }
+          $old = $rel.assets | Where-Object { $_.name -eq 'Grooveguru-Setup.exe' }
+          foreach ($o in $old) { gh api -X DELETE "repos/$env:GITHUB_REPOSITORY/releases/assets/$($o.id)" }
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'; 'Content-Type' = 'application/octet-stream' }
+          $url = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)/assets?name=Grooveguru-Setup.exe"
+          Invoke-RestMethod -Method Post -Uri $url -Headers $headers -InFile work\Grooveguru-Setup.exe | Out-Null
+          Write-Host "Uploaded signed installer to release $($rel.id)"
 
       - name: Publish the release when it is still a draft
         shell: pwsh
         run: |
-          $draft = gh release view "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --json isDraft --jq .isDraft
-          if ($draft -eq 'true') { gh release edit "$env:TAG" --draft=false --repo "$env:GITHUB_REPOSITORY"; Write-Host "Published $env:TAG" } else { Write-Host "$env:TAG was published already" }
+          $rel = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=50" | ConvertFrom-Json | Where-Object { $_.tag_name -eq $env:TAG } | Select-Object -First 1
+          if ($rel.draft) { gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)" -F draft=false | Out-Null; Write-Host "Published $env:TAG" } else { Write-Host "$env:TAG was published already" }
